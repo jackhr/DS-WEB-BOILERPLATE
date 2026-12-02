@@ -1,0 +1,14 @@
+# Server-only: secrets and client data. Never in git, never touched by a deploy.
+/.env
+/storage/*
+!/storage/.gitkeep
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# Build output and build tools: built by the pipeline, never committed.
+/public/build/
+/frontend/node_modules/
+
+# Local tools
+.claude/
+.DS_Store
