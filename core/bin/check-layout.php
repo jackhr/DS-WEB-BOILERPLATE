@@ -38,7 +38,7 @@ if ($usesDatabase) {
     array_push($required, 'app/data/', 'database/migrations/', 'database/seeds/');
 }
 if ($hasAdmin) {
-    array_push($required, 'public/admin/index.php', 'app/admin/');
+    array_push($required, 'public/admin/index.php', 'app/admin/routes.php', 'app/admin/views/layout.php');
 }
 foreach ($required as $path) {
     $ok = str_ends_with($path, '/') ? is_dir($path) : is_file($path);

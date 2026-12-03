@@ -10,13 +10,13 @@ This file is part of core: it is the same in every repo. Change it in the core r
 | Layer | Standard |
 |---|---|
 | Server | PHP 8.3, built-in extensions only (mysqli, gd, curl, …). No framework, no Composer. |
-| Shared code | `core/`: router, database, sessions, CSRF, login, uploads, migrator, admin shell. Committed in each repo; its release is in `core/VERSION`. |
+| Shared code | `core/`: router, database, sessions, CSRF, login security, audit log, uploads, migrator, the guard around admin routes. No screens or styling. Committed in each repo; its release is in `core/VERSION`. |
 | Pages | PHP templates written as plain HTML with small `<?= e(...) ?>` pieces, rendered on the server. |
 | CSS | Plain CSS in `public/assets/css/`. Tailwind is allowed (it compiles to plain CSS). |
 | JavaScript | Plain JS in `public/assets/js/` when small; otherwise TypeScript in `frontend/`, built by Vite into `public/build/`. |
 | React | The one approved library. Only for interactive parts mounted inside a server-rendered page (a booking widget, a photo sorter, a dashboard). Never renders a whole public page. |
 | Database | MySQL / MariaDB. Numbered `.sql` migrations run by `core/bin/migrate.php`. |
-| Admin | Core's login, admin users, password and audit log, plus one screen per table the site manages, in `app/admin/`. |
+| Admin | Custom per site, like the site itself: every screen, the layout, menu and styling live in `app/admin/` and `public/admin/assets/`. Core only supplies the plumbing (`Core\Auth`, `Audit`, `Uploads`, …) and `Core\Admin\AdminRoutes`, which puts the login check, CSRF check and no-index headers around every `/admin` route. A new site starts from the boilerplate's starter admin; its account screens (log in, admin users, audit log, password) stay on every site, restyled as the site likes. |
 
 **The rule behind it:** everything that ships to production is code we wrote. Tools that only run while
 building and ship nothing (Vite, TypeScript, Tailwind) are fine. Anything else needs a declared exception (§4).
@@ -49,6 +49,7 @@ so `public/` holds only what the browser downloads plus the one `index.php` entr
 <site>/
 ├── public/               document root — the only web-visible folder
 │   ├── index.php         the only PHP entry point (plus admin/index.php)
+│   ├── admin/assets/     this site's admin CSS and JS
 │   ├── .htaccess
 │   ├── assets/           committed CSS, JS, fonts, small images
 │   ├── build/            Vite output — git-ignored, built by the pipeline

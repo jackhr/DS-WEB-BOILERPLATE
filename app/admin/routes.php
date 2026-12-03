@@ -5,20 +5,29 @@ declare(strict_types=1);
 use Core\Admin\AdminRoutes;
 
 /*
- * This site's admin screens, added to the core admin at /admin: one screen per table the site manages.
- * Every route registered here requires a logged-in admin and a valid CSRF token on POST (core enforces both).
- * Handlers go in app/admin/<topic>.php, their views in app/admin/views/, rendered with Panel::render('<view>').
+ * Every URL of this site's admin portal at /admin. Each route registered on $admin requires a logged-in admin
+ * and a valid CSRF token on POST (core enforces both); only routes marked public: true skip the login check.
+ * Handlers: app/admin/<topic>.php. Views: app/admin/views/. Menu: views/layout.php.
  */
 
-// require __DIR__ . '/products.php';
+require __DIR__ . '/admin.php';
+require __DIR__ . '/account.php';
+require __DIR__ . '/example.php';
 
-return [
-    'nav' => [
-        // 'Products' => '/admin/products',
-    ],
-    'routes' => static function (AdminRoutes $admin): void {
-        // $admin->get('/products', 'admin_products_index');
-        // $admin->get('/products/{id}', 'admin_product_edit');
-        // $admin->post('/products/{id}', 'admin_product_update');
-    },
-];
+return static function (AdminRoutes $admin): void {
+    // Account screens (keep these on every site).
+    $admin->get('/login', 'admin_login_form', public: true);
+    $admin->post('/login', 'admin_login', public: true);
+    $admin->post('/logout', 'admin_logout');
+    $admin->get('', 'admin_dashboard');
+    $admin->get('/password', 'admin_password_form');
+    $admin->post('/password', 'admin_password');
+    $admin->get('/users', 'admin_users');
+    $admin->post('/users', 'admin_user_add');
+    $admin->post('/users/{id}/delete', 'admin_user_delete');
+    $admin->get('/audit', 'admin_audit');
+
+    // This site's screens: one group per table it manages.
+    $admin->get('/example', 'admin_example');
+    $admin->post('/example', 'admin_example_update');
+};

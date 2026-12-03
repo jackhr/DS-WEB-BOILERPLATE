@@ -1,6 +1,6 @@
 <?php
-/** @var string $title @var string $content @var array|null $user @var array<string,string> $nav @var list<array{type:string,message:string}> $flash @var string $siteName */
-use Core\Admin\Panel;
+/** @var string $title @var string $content @var array|null $user @var list<array{type:string,message:string}> $flash @var string $siteName */
+// This site's admin layout and menu. Add a link here for each screen in app/admin/routes.php.
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -9,17 +9,15 @@ use Core\Admin\Panel;
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($title) ?> · <?= e($siteName) ?> admin</title>
-    <link rel="stylesheet" href="<?= e(Panel::assetUrl('admin.css')) ?>">
-    <script src="<?= e(Panel::assetUrl('admin.js')) ?>" defer></script>
+    <link rel="stylesheet" href="<?= e(admin_asset('admin.css')) ?>">
+    <script src="<?= e(admin_asset('admin.js')) ?>" defer></script>
 </head>
 <body>
 <header class="admin-header">
     <a class="admin-brand" href="/admin"><?= e($siteName) ?> admin</a>
     <?php if ($user !== null): ?>
         <nav class="admin-nav">
-            <?php foreach ($nav as $label => $href): ?>
-                <a href="<?= e($href) ?>"><?= e($label) ?></a>
-            <?php endforeach; ?>
+            <a href="/admin/example">Example</a>
             <a href="/admin/users">Admin users</a>
             <a href="/admin/audit">Audit log</a>
             <a href="/admin/password">Password</a>

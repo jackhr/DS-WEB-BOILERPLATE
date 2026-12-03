@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Core\Admin\Panel;
+use Core\Admin\AdminRoutes;
 use Core\Request;
 use Core\Response;
 use Core\Router;
@@ -22,6 +22,6 @@ return static function (Router $router): void {
     //     return $product === null ? Response::notFound() : View::page('product', ['product' => $product]);
     // });
 
-    // The admin portal at /admin (remove if site.json says "admin": false).
-    Panel::mount($router, require __DIR__ . '/admin/routes.php');
+    // The admin portal at /admin, defined in app/admin/ (remove if site.json says "admin": false).
+    (require __DIR__ . '/admin/routes.php')(new AdminRoutes($router));
 };

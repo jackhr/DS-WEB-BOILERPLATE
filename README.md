@@ -1,7 +1,8 @@
 # DS Web Boilerplate
 
 The starting point for every Tropical Studios site, and the home of **core**: the shared PHP in `core/`
-(router, database, sessions, CSRF, login, uploads, migrator, admin portal). The rules every site follows are in
+(router, database, sessions, CSRF, login security, uploads, migrator, deploys). Core has no screens: each site's
+admin portal is its own code in `app/admin/`, started from the starter admin here. The rules every site follows are in
 [`core/STANDARD.md`](core/STANDARD.md). Read that first.
 
 ## Using this boilerplate
@@ -10,11 +11,14 @@ The starting point for every Tropical Studios site, and the home of **core**: th
 
 1. Fill in `site.json`, `config/config.php` (`app.name`, `session.name`) and `.env.example`.
 2. Replace `app/pages/`, `app/partials/` and `public/assets/` with the site's own pages and design.
-3. Add the site's tables as `database/migrations/0001_*.sql`, data functions in `app/data/`, admin screens in
-   `app/admin/`. A site without a database or admin sets `"database": false` / `"admin": false` in `site.json`
-   and removes the `Panel::mount` line from `app/routes.php`.
-4. Rewrite this README for the site: keep the seven numbered headings below, delete this section.
-5. Run `php core/bin/check-layout.php`.
+3. Add the site's tables as `database/migrations/0001_*.sql` and data functions in `app/data/`.
+4. Shape the admin for this site: copy `app/admin/example.php` (and its view) for each table, add the routes to
+   `app/admin/routes.php` and the menu links to `app/admin/views/layout.php`, delete the example, and restyle
+   `public/admin/assets/admin.css` and the views as the site needs. Keep the account screens (log in, admin users,
+   audit log, password). A site without a database or admin sets `"database": false` / `"admin": false` in
+   `site.json`, deletes `app/admin/` and `public/admin/`, and removes the admin line from `app/routes.php`.
+5. Rewrite this README for the site: keep the seven numbered headings below, delete this section.
+6. Run `php core/bin/check-layout.php`.
 
 **Change core:** only here, never inside a site. After the change:
 
@@ -43,7 +47,7 @@ One paragraph: who the client is, what the site does, which parts come from the 
 ## 3. How to edit content
 
 **Data:** log in at `/admin`. List each admin screen and what it manages. **Admin users, Audit log, Password**
-are shared admin tools; every change is recorded in the audit log.
+manage the admin accounts; every change is recorded in the audit log.
 
 **Page text** lives in `app/pages/` and the menus/footer in `app/partials/`. These are HTML files: edit the
 words between the tags. Leave anything inside `<?= ... ?>` or `<?php ... ?>` alone. Then: commit → push to

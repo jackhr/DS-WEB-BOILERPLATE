@@ -1,4 +1,4 @@
-// Tropical core admin — the only script the admin needs.
+// This site's admin script.
 // Forms with data-confirm="Question?" ask before submitting.
 document.addEventListener('submit', function (event) {
     var form = event.target;
