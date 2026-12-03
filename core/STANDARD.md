@@ -96,8 +96,8 @@ an element the PHP page renders:
    and `exceptions`.
 8. Branches: a push to `staging` deploys to the staging site; a pull request from `staging` merged into `main`
    deploys to production. Nobody pushes to `main` directly.
-9. `.github/workflows/checks.yml` runs `php -l` and the layout check on every push. A commit that fails it is
-   never deployed.
+9. `.github/workflows/ci.yml` runs the `checks` job (`php -l` and the layout check) on every push. A commit that
+   fails it is never deployed.
 
 ## 4. How much a site can differ
 
@@ -142,11 +142,16 @@ Each checkout has its own `.env`, database, `public/uploads/` and `storage/`. St
 production's data, never the other way. In cPanel set the PHP version per domain (MultiPHP Manager) and
 commit the handler block it writes into `public/.htaccess`.
 
-Deploys are pulled by the server, so no SSH keys or secrets live on GitHub. A cron job per checkout runs
-`core/bin/deploy.sh` every minute. When its branch has a new commit that passed the `checks` job, it backs up
-the database (`storage/backups/`), runs the new commit's migrations, then fast-forwards the checkout. It stops
-and emails (through cron) when the server has uncommitted changes, the history was rewritten, checks failed, or a
-migration failed; the site stays on the old commit. Log: `storage/logs/deploy.log`.
+Deploys: after the `checks` job passes, the `deploy` job in `ci.yml` rings the site's **deploy doorbell**
+(`POST https://<domain>/_deploy`, signed with `DEPLOY_SECRET`, handled by `core/src/Deploy.php`) and waits for
+the result. The doorbell only starts `core/bin/deploy.sh` for that checkout; the script itself verifies
+everything against GitHub before deploying, so the doorbell cannot be used to deploy anything else. No SSH, no
+open ports, no server credentials on GitHub. A cron job every 15 minutes runs the same script as a safety net.
+
+`deploy.sh` backs up the database (`storage/backups/`), runs the new commit's migrations, then fast-forwards the
+checkout. It refuses when the server has uncommitted changes, the history was rewritten, checks failed, or a
+migration failed; the site stays on the old commit and the `deploy` job fails on GitHub with the reason. Log:
+`storage/logs/deploy.log`.
 
 Production (`main`) deploys only a commit that is the merge of a pull request from `staging`, and only when the
 merged result is identical to `staging`. A direct push to `main`, or a merge that carries changes staging never

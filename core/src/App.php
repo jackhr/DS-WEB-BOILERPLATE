@@ -15,7 +15,10 @@ final class App
         $request = Request::fromGlobals();
 
         try {
-            $response = self::canonicalRedirect($request) ?? self::trailingSlashRedirect($request) ?? self::router()->dispatch($request);
+            // The deploy doorbell is handled before routing, so it still works if a site's routes are broken.
+            $response = $request->path === Deploy::PATH
+                ? Deploy::handle($request)
+                : self::canonicalRedirect($request) ?? self::trailingSlashRedirect($request) ?? self::router()->dispatch($request);
         } catch (\Throwable $e) {
             error_log((string) $e);
             $response = self::serverError($e);

@@ -32,7 +32,7 @@ $required = [
     'public/index.php', 'public/.htaccess', 'public/robots.txt', 'public/assets/', 'public/uploads/.gitkeep',
     'app/bootstrap.php', 'app/routes.php', 'app/redirects.php', 'app/pages/', 'app/partials/',
     'core/VERSION', 'core/MANIFEST', 'core/STANDARD.md', 'core/bootstrap.php', 'config/config.php',
-    'storage/.gitkeep', 'site.json', '.env.example', '.gitignore', 'README.md', '.github/workflows/checks.yml',
+    'storage/.gitkeep', 'site.json', '.env.example', '.gitignore', 'README.md', '.github/workflows/ci.yml',
 ];
 if ($usesDatabase) {
     array_push($required, 'app/data/', 'database/migrations/', 'database/seeds/');

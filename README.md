@@ -70,12 +70,13 @@ Before pushing, run `php core/bin/check-layout.php`.
 Push to `staging` → staging.example.com within a minute or two. Merge a pull request from `staging` into `main` →
 production. Nobody pushes to `main` directly.
 
-How it works: GitHub runs the `checks` workflow (PHP syntax and layout check) on every push. On the server, a
-cron job in each checkout runs `core/bin/deploy.sh` every minute. When its branch has a new commit that passed
-`checks`, it backs up the database to `storage/backups/`, runs the new migrations, then switches the site to the
-new commit. If anything is wrong (uncommitted changes on the server, failed checks, a failed migration) the site
-stays as it was and cron emails the reason. Production only deploys the merge of a pull request from `staging`
-whose result is identical to `staging`; a direct push to `main` is never deployed. Log: `storage/logs/deploy.log`. It never touches `public/uploads/`,
+How it works: on every push GitHub runs the `ci` workflow. Its `checks` job checks PHP syntax and the layout.
+When that passes on `staging` (or on `main`, for a merged pull request from `staging`), the `deploy` job rings
+the site's deploy doorbell (`https://<domain>/_deploy`) and waits. The server then runs `core/bin/deploy.sh`,
+which verifies the commit with GitHub again, backs up the database to `storage/backups/`, runs the new
+migrations and switches the site to the new commit. If anything is wrong (uncommitted changes on the server,
+failed checks, a failed migration) the site stays as it was and the `deploy` job fails on GitHub with the reason.
+A direct push to `main` is never deployed. Log: `storage/logs/deploy.log`. Deploys never touch `public/uploads/`,
 `storage/` or `.env`.
 
 **Setting up a checkout on the server** (once per branch; production uses `main` and `production/`):
@@ -88,7 +89,9 @@ whose result is identical to `staging`; a direct push to `main` is never deploye
 4. Point the domain's document root at `…/staging/public` (untick "Share document root") and set its PHP
    version in MultiPHP Manager. If cPanel changes `public/.htaccess`, commit that change so the checkout stays clean.
 5. In Terminal: `php core/bin/migrate.php`, then `php core/bin/create-admin.php <email> "<name>"`.
-6. cPanel → Cron Jobs → every minute:
+6. Doorbell: generate a secret (`openssl rand -hex 32`), put it in the checkout's `.env` as `DEPLOY_SECRET=…` and
+   in the GitHub repo as the Actions secret `DEPLOY_SECRET` (same value for staging and production).
+7. cPanel → Cron Jobs → every 15 minutes (safety net):
    `/bin/bash /home/<cpanel user>/sites/example.com/staging/core/bin/deploy.sh`
 
 ## 6. Server-only data and backups
