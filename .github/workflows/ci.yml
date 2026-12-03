@@ -21,7 +21,7 @@ jobs:
     name: checks
     runs-on: ubuntu-24.04          # ships PHP 8.3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: PHP syntax
         run: |
@@ -52,7 +52,7 @@ jobs:
           if [ -n "$DEPLOY_SECRET" ]; then echo "on=true" >> "$GITHUB_OUTPUT"
           else echo "::notice::DEPLOY_SECRET is not set for this repo; nothing to deploy to."; fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.cfg.outputs.on == 'true'
 
       - name: Only merged pull requests from staging deploy to production
