@@ -8,8 +8,9 @@ declare(strict_types=1);
  *   php core/bin/create-admin.php email@example.com "Full Name"
  */
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
+if (PHP_SAPI !== 'cli') {   // command line only, never over the web
+    http_response_code(404);
+    exit;
 }
 
 require dirname(__DIR__) . '/bootstrap.php';

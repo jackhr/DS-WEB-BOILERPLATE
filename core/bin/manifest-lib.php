@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {   // command line only, never over the web
+    http_response_code(404);
+    exit;
+}
+
 /**
  * SHA-256 of every file in core/ except MANIFEST itself, keyed by path relative to core/, sorted.
  * @return array<string, string>

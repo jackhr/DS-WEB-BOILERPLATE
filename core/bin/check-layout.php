@@ -9,8 +9,9 @@ declare(strict_types=1);
  *   php core/bin/check-layout.php
  */
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
+if (PHP_SAPI !== 'cli') {   // command line only, never over the web
+    http_response_code(404);
+    exit;
 }
 
 require __DIR__ . '/manifest-lib.php';
@@ -32,7 +33,7 @@ $required = [
     'public/index.php', 'public/.htaccess', 'public/robots.txt', 'public/assets/', 'public/uploads/.gitkeep',
     'app/bootstrap.php', 'app/routes.php', 'app/redirects.php', 'app/pages/', 'app/partials/',
     'core/VERSION', 'core/MANIFEST', 'core/STANDARD.md', 'core/bootstrap.php', 'config/config.php',
-    'storage/.gitkeep', 'site.json', '.env.example', '.gitignore', 'README.md', '.github/workflows/ci.yml',
+    'storage/.gitkeep', 'site.json', '.env.example', '.gitignore', 'README.md', '.github/workflows/ci.yml', '.htaccess',
 ];
 if ($usesDatabase) {
     array_push($required, 'app/data/', 'database/migrations/', 'database/seeds/');
@@ -45,6 +46,10 @@ foreach ($required as $path) {
     if (!$ok) {
         $problems[] = "Missing required " . (str_ends_with($path, '/') ? 'folder' : 'file') . ": $path";
     }
+}
+// The root .htaccess refuses everything, so a document root pointed at the repo root by mistake exposes nothing.
+if (is_file('.htaccess') && !preg_match('/^RewriteRule \^ - \[F\]$/m', (string) file_get_contents('.htaccess'))) {
+    $problems[] = '.htaccess (repo root) must refuse every request: RewriteRule ^ - [F] (copy it from the boilerplate).';
 }
 foreach (['name', 'repo', 'domain', 'staging_domain', 'cpanel_user', 'php', 'database', 'admin', 'exceptions'] as $key) {
     if (!array_key_exists($key, $site)) {
@@ -158,6 +163,9 @@ foreach ($files as $file) {
     if (str_starts_with($file, 'public/') && preg_match('/\.(php\d?|phtml|phar)$/i', $file)
         && !in_array($file, ['public/index.php', 'public/admin/index.php'], true)) {
         $problems[] = "$file: the only PHP files allowed in public/ are index.php and admin/index.php.";
+    }
+    if (preg_match('#^(core|app)/bin/[^/]+\.php$#', $file) && !str_contains((string) file_get_contents($file), "PHP_SAPI !== 'cli'")) {
+        $problems[] = "$file: command-line scripts must start with: if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }";
     }
     if (preg_match('/\.(php|phtml|inc|html?)$/i', $file) && str_contains((string) file_get_contents($file), $infoCall)) {
         $problems[] = "$file calls " . $infoCall . ') — remove it.';

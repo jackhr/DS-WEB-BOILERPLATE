@@ -1,0 +1,10 @@
+# Tropical Studios standard root .htaccess: IDENTICAL in every site repo.
+# The web server must serve this site from public/ (the domain's document root). If a document root is ever
+# pointed at the repo root by mistake, this refuses every request (403) instead of exposing the code, .env,
+# storage/ or database backups. public/.htaccess turns on its own rewrite rules, so this never applies there.
+# Uses only mod_rewrite and Options, which public/.htaccess already needs, so it is safe on any server that
+# runs the site.
+
+Options -Indexes
+RewriteEngine On
+RewriteRule ^ - [F]

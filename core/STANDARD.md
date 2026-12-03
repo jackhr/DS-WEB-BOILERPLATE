@@ -62,6 +62,7 @@ so `public/` holds only what the browser downloads plus the one `index.php` entr
 ├── frontend/             optional — TS/React source and package.json
 ├── storage/              SERVER-ONLY — logs, sessions, cache; git-ignored
 ├── site.json             where the site lives, what it uses, its exceptions
+├── .htaccess             refuses every request: protection if a document root is ever set to the repo root
 ├── .env.example          every setting the site reads, without values
 └── README.md             the seven standard headings
 ```
@@ -84,7 +85,10 @@ an element the PHP page renders:
 ## 3. The contract (identical in every repo)
 
 1. `public/` is the document root and the only web-visible folder. The only PHP files in it are `index.php`
-   and `admin/index.php`.
+   and `admin/index.php`. The repo root has the standard `.htaccess` that refuses every request
+   (`RewriteRule ^ - [F]`), so a document root set to the repo root by mistake shows 403 instead of the code,
+   and every script in `core/bin/` and `app/bin/` starts with
+   `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`.
 2. Never in git: secrets (`.env`), `public/uploads/`, `storage/`, `public/build/`, `vendor/`,
    `node_modules/`, Git LFS pointers or rules, files over 10 MB, `phpinfo()` calls.
 3. `core/` is never edited inside a site: it must match `core/MANIFEST`. Fix core in the core repo and copy the

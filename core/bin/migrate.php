@@ -12,8 +12,9 @@ declare(strict_types=1);
  *        tables already match that file — e.g. the baseline on a live site)
  */
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
+if (PHP_SAPI !== 'cli') {   // command line only, never over the web
+    http_response_code(404);
+    exit;
 }
 
 require dirname(__DIR__) . '/bootstrap.php';

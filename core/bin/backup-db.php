@@ -11,8 +11,9 @@ declare(strict_types=1);
  * Needs only the site's own database user (SELECT on its database): no LOCK TABLES, TRIGGER or PROCESS.
  */
 
-if (PHP_SAPI !== 'cli') {
-    exit(1);
+if (PHP_SAPI !== 'cli') {   // command line only, never over the web
+    http_response_code(404);
+    exit;
 }
 
 require dirname(__DIR__) . '/bootstrap.php';
