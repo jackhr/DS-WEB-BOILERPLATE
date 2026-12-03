@@ -1,7 +1,7 @@
 # DS Web Boilerplate
 
 The starting point for every Tropical Studios site, and the home of **core**: the shared PHP in `core/`
-(router, database, sessions, CSRF, login security, uploads, migrator, deploys). Core has no screens: each site's
+(router, database, sessions, CSRF, login security, uploads, email, migrator, deploys). Core has no screens: each site's
 admin portal is its own code in `app/admin/`, started from the starter admin here. The rules every site follows are in
 [`core/STANDARD.md`](core/STANDARD.md). Read that first.
 

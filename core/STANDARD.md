@@ -10,7 +10,7 @@ This file is part of core: it is the same in every repo. Change it in the core r
 | Layer | Standard |
 |---|---|
 | Server | PHP 8.3, built-in extensions only (mysqli, gd, curl, …). No framework, no Composer. |
-| Shared code | `core/`: router, database, sessions, CSRF, login security, audit log, uploads, migrator, the guard around admin routes. No screens or styling. Committed in each repo; its release is in `core/VERSION`. |
+| Shared code | `core/`: router, database, sessions, CSRF, login security, audit log, uploads, email, migrator, the guard around admin routes. No screens or styling. Committed in each repo; its release is in `core/VERSION`. |
 | Pages | PHP templates written as plain HTML with small `<?= e(...) ?>` pieces, rendered on the server. |
 | CSS | Plain CSS in `public/assets/css/`. Tailwind is allowed (it compiles to plain CSS). |
 | JavaScript | Plain JS in `public/assets/js/` when small; otherwise TypeScript in `frontend/`, built by Vite into `public/build/`. |
@@ -103,6 +103,11 @@ an element the PHP page renders:
    deploys to production. Nobody pushes to `main` directly.
 9. `.github/workflows/ci.yml` runs the `checks` job (`php -l` and the layout check) on every push. A commit that
    fails it is never deployed.
+
+**Email** goes through `Core\Mail::send()` only (never `mail()` or a mail library directly). Outside production it
+delivers every message to `MAIL_REDIRECT_TO`, or only writes it to `storage/logs/mail.log`, so staging and local
+copies can never email real customers. Sending through Brevo (`MAIL_DRIVER=brevo`) is an outside service: declare it
+as an exception.
 
 ## 4. How much a site can differ
 
