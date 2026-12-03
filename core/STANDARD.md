@@ -96,6 +96,8 @@ an element the PHP page renders:
    and `exceptions`.
 8. Branches: a push to `staging` deploys to the staging site; a pull request from `staging` merged into `main`
    deploys to production. Nobody pushes to `main` directly.
+9. `.github/workflows/checks.yml` runs `php -l` and the layout check on every push. A commit that fails it is
+   never deployed.
 
 ## 4. How much a site can differ
 
@@ -126,7 +128,27 @@ in `public/`, loading anything from a CDN.
 Until a Laravel repo is rewritten onto this stack it follows only: `public/` as the document root, `site.json`,
 `.env.example`, the README headings, and the branch rules. The layout check does not run on them.
 
-## 6. Updating core
+## 6. Servers and deploys
+
+Each site lives outside `public_html`, one checkout per branch:
+
+```
+/home/<cpanel user>/sites/<domain>/
+├── production/     git checkout of main      → document root of <domain>:           production/public
+└── staging/        git checkout of staging   → document root of staging.<domain>:   staging/public
+```
+
+Each checkout has its own `.env`, database, `public/uploads/` and `storage/`. Staging gets copies of
+production's data, never the other way. In cPanel set the PHP version per domain (MultiPHP Manager) and
+commit the handler block it writes into `public/.htaccess`.
+
+Deploys are pulled by the server, so no SSH keys or secrets live on GitHub. A cron job per checkout runs
+`core/bin/deploy.sh` every minute. When its branch has a new commit that passed the `checks` job, it backs up
+the database (`storage/backups/`), runs the new commit's migrations, then fast-forwards the checkout. It stops
+and emails (through cron) when the server has uncommitted changes, the history was rewritten, checks failed, or a
+migration failed; the site stays on the old commit. Log: `storage/logs/deploy.log`.
+
+## 7. Updating core
 
 Core lives in its own repo with tagged releases. To update a site: replace its `core/` with the new release,
 including `VERSION` and `MANIFEST`, run its migrations locally, and test. After changing core in the core repo,

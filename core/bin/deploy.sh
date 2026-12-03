@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# Pull-based deploy. Run by cron every minute in each server checkout (one per branch):
+#
+#   * * * * * /bin/bash /home/USER/sites/DOMAIN/staging/core/bin/deploy.sh
+#
+# When the branch this checkout is on has a new commit on GitHub, and GitHub's "checks" job passed
+# for that commit, it:
+#   1. backs up the database            (storage/backups/, newest 10 kept)
+#   2. runs the new commit's migrations (before the new code goes live; additive migrations only)
+#   3. fast-forwards the checkout       (the site now serves the new commit)
+#
+# It never touches .env, public/uploads/ or storage/ and never force-updates: a diverged history or
+# uncommitted changes on the server stop the deploy. Silent when there is nothing to do; prints (so cron
+# emails) only when it deploys or fails. Log: storage/logs/deploy.log.
+
+main() {
+    set -uo pipefail
+    local site; site="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+    cd "$site" || exit 1
+    export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
+
+    mkdir -p storage/logs storage/backups
+    local log="storage/logs/deploy.log"
+    say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$log"; }
+    fail() { say "FAILED: $*"; exit 1; }
+
+    # One deploy at a time.
+    exec 9>storage/deploy.lock
+    flock -n 9 || exit 0
+
+    local php="php" ver
+    ver="$(sed -n 's/.*"php"[[:space:]]*:[[:space:]]*"\([0-9]*\)\.\([0-9]*\)".*/\1\2/p' site.json)"
+    [ -n "$ver" ] && [ -x "/opt/cpanel/ea-php$ver/root/usr/bin/php" ] && php="/opt/cpanel/ea-php$ver/root/usr/bin/php"
+
+    local branch; branch="$(git symbolic-ref --short -q HEAD)" || fail "not on a branch"
+    git fetch -q origin "$branch" 2>>"$log" || exit 0          # GitHub unreachable: try again next minute
+    local old new
+    old="$(git rev-parse HEAD)"
+    new="$(git rev-parse "origin/$branch")"
+    [ "$old" = "$new" ] && exit 0
+
+    # Problems are reported once (cron emails the output), not every minute.
+    #   hold: retried every minute until it clears (uncommitted changes, checks not passed...)
+    #   stop: this commit is not retried; push a new commit (failed backup or migration)
+    local reported="storage/deploy-reported" stopped="storage/deploy-stopped"
+    [ "$(cat "$stopped" 2>/dev/null)" = "$new" ] && exit 1
+    hold() { local key="$new $*"; [ "$(cat "$reported" 2>/dev/null)" = "$key" ] || { echo "$key" > "$reported"; say "WAITING: $*"; }; exit 1; }
+    stop() { echo "$new" > "$stopped"; fail "$*"; }
+
+    git merge-base --is-ancestor "$old" "$new" || hold "origin/$branch (${new:0:7}) is not a fast-forward of ${old:0:7}: history was rewritten. Fix it by hand."
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || hold "uncommitted changes in $site. Commit or discard them:
+$(git status --short --untracked-files=no)"
+
+    # Only deploy commits that passed GitHub's checks job.
+    local repo state
+    repo="$(git remote get-url origin | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##')"
+    state="$("$php" -r '
+        $ctx = stream_context_create(["http" => ["header" => "User-Agent: site-deploy\r\nAccept: application/vnd.github+json\r\n", "timeout" => 15]]);
+        $json = @file_get_contents("https://api.github.com/repos/" . $argv[1] . "/commits/" . $argv[2] . "/check-runs?check_name=checks", false, $ctx);
+        $runs = json_decode((string) $json, true)["check_runs"] ?? null;
+        if (!is_array($runs)) { echo "unknown"; exit; }
+        if ($runs === []) { echo "missing"; exit; }
+        $run = $runs[0];
+        echo $run["status"] !== "completed" ? "pending" : (string) $run["conclusion"];
+    ' "$repo" "$new")"
+    case "$state" in
+        success) ;;
+        pending|unknown) exit 0 ;;                                # not finished yet / API unreachable
+        missing) hold "no \"checks\" result on GitHub for ${new:0:7}; is .github/workflows/checks.yml in the repo?" ;;
+        *) hold "GitHub checks did not pass for ${new:0:7} ($state). Not deploying." ;;
+    esac
+
+    say "Deploying $branch ${old:0:7} -> ${new:0:7}"
+
+    if grep -q '"database"[[:space:]]*:[[:space:]]*true' site.json; then
+        "$php" core/bin/backup-db.php "${old:0:7}" >>"$log" 2>&1 || stop "database backup failed (see $log)"
+
+        # Run the NEW commit's migrations from a temporary checkout, against this site's database.
+        local tmp="storage/deploy-tmp"
+        git worktree remove --force "$tmp" >/dev/null 2>&1; rm -rf "$tmp"
+        git worktree add -q --detach "$tmp" "$new" 2>>"$log" || stop "could not check out $new"
+        ln -s "$site/.env" "$tmp/.env"
+        "$php" "$tmp/core/bin/migrate.php" 2>&1 | tee -a "$log"
+        local migrated=${PIPESTATUS[0]}
+        git worktree remove --force "$tmp" >/dev/null 2>&1
+        [ "$migrated" -eq 0 ] || stop "migration failed; the site is still on ${old:0:7}. Fix the migration and push again."
+    fi
+
+    git merge -q --ff-only "$new" 2>>"$log" || stop "fast-forward to $new failed"
+    rm -f "$reported" "$stopped"
+    say "Deployed $branch ${new:0:7}: $(git log -1 --format=%s "$new")"
+}
+
+# Wrapped in a function so bash has read the whole script before the deploy replaces this file.
+main "$@"
+exit $?

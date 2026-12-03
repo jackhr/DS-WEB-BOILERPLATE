@@ -34,9 +34,9 @@ One paragraph: who the client is, what the site does, which parts come from the 
 | | |
 |---|---|
 | Production | https://example.com (branch `main`) |
-| Staging | https://staging.example.com (branch `staging`, password-protected, not indexed) |
+| Staging | https://staging.example.com (branch `staging`, not indexed) |
 | Server | cPanel account in `site.json` |
-| Document root | `public/`: the only folder the web server may serve |
+| Code on the server | `/home/<cpanel user>/sites/<domain>/production/` and `…/staging/`, outside `public_html`; each domain's document root is that folder's `public/` |
 | Database | MySQL; name and user are in the server's `.env` (`DB_NAME`, `DB_USER`) |
 | PHP | version in `site.json` |
 
@@ -67,13 +67,28 @@ Before pushing, run `php core/bin/check-layout.php`.
 
 ## 5. Deploying
 
-Push to `staging` → staging site. Merge a pull request from `staging` into `main` → production.
+Push to `staging` → staging.example.com within a minute or two. Merge a pull request from `staging` into `main` →
+production. Nobody pushes to `main` directly.
 
-**The pipeline is not live yet.** Until it is, nothing deploys automatically.
+How it works: GitHub runs the `checks` workflow (PHP syntax and layout check) on every push. On the server, a
+cron job in each checkout runs `core/bin/deploy.sh` every minute. When its branch has a new commit that passed
+`checks`, it backs up the database to `storage/backups/`, runs the new migrations, then switches the site to the
+new commit. If anything is wrong (uncommitted changes on the server, failed checks, a failed migration) the site
+stays as it was and cron emails the reason. Log: `storage/logs/deploy.log`. It never touches `public/uploads/`,
+`storage/` or `.env`.
 
-When it is: a deploy runs `php -l` on every file and `core/bin/check-layout.php`, builds `frontend/` if present,
-backs up the database, runs `php core/bin/migrate.php`, and copies the code into place. It never touches
-`public/uploads/`, `storage/` or `.env`.
+**Setting up a checkout on the server** (once per branch; production uses `main` and `production/`):
+
+1. cPanel → Git Version Control → Create: clone `https://github.com/<owner>/<repo>.git` into
+   `/home/<cpanel user>/sites/example.com/staging`, branch `staging`.
+2. Create the database and a user with SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES on it.
+3. Create `staging/.env` from `.env.example` (`APP_ENV=staging`, `APP_URL=https://staging.example.com`) and
+   `chmod 600 .env`.
+4. Point the domain's document root at `…/staging/public` (untick "Share document root") and set its PHP
+   version in MultiPHP Manager. If cPanel changes `public/.htaccess`, commit that change so the checkout stays clean.
+5. In Terminal: `php core/bin/migrate.php`, then `php core/bin/create-admin.php <email> "<name>"`.
+6. cPanel → Cron Jobs → every minute:
+   `/bin/bash /home/<cpanel user>/sites/example.com/staging/core/bin/deploy.sh`
 
 ## 6. Server-only data and backups
 
@@ -81,7 +96,7 @@ None of these are in git; they exist only on the server and must be backed up th
 
 - `.env`: settings and database password
 - `public/uploads/`: everything uploaded through the admin
-- `storage/`: logs, sessions, cache
+- `storage/`: logs, sessions, cache, and the database backup taken before each deploy (`storage/backups/`, newest 10)
 - the MySQL database
 
 ## 7. Database
