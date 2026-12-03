@@ -74,7 +74,8 @@ How it works: GitHub runs the `checks` workflow (PHP syntax and layout check) on
 cron job in each checkout runs `core/bin/deploy.sh` every minute. When its branch has a new commit that passed
 `checks`, it backs up the database to `storage/backups/`, runs the new migrations, then switches the site to the
 new commit. If anything is wrong (uncommitted changes on the server, failed checks, a failed migration) the site
-stays as it was and cron emails the reason. Log: `storage/logs/deploy.log`. It never touches `public/uploads/`,
+stays as it was and cron emails the reason. Production only deploys the merge of a pull request from `staging`
+whose result is identical to `staging`; a direct push to `main` is never deployed. Log: `storage/logs/deploy.log`. It never touches `public/uploads/`,
 `storage/` or `.env`.
 
 **Setting up a checkout on the server** (once per branch; production uses `main` and `production/`):

@@ -148,6 +148,11 @@ the database (`storage/backups/`), runs the new commit's migrations, then fast-f
 and emails (through cron) when the server has uncommitted changes, the history was rewritten, checks failed, or a
 migration failed; the site stays on the old commit. Log: `storage/logs/deploy.log`.
 
+Production (`main`) deploys only a commit that is the merge of a pull request from `staging`, and only when the
+merged result is identical to `staging`. A direct push to `main`, or a merge that carries changes staging never
+had, is refused and reported. The fix is always the same: merge `main` into `staging`, check the staging site,
+then merge a new pull request.
+
 ## 7. Updating core
 
 Core lives in its own repo with tagged releases. To update a site: replace its `core/` with the new release,

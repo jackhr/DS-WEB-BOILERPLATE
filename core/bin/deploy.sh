@@ -5,7 +5,8 @@
 #   * * * * * /bin/bash /home/USER/sites/DOMAIN/staging/core/bin/deploy.sh
 #
 # When the branch this checkout is on has a new commit on GitHub, and GitHub's "checks" job passed
-# for that commit, it:
+# for that commit (and, on main, the commit is a merged pull request from staging whose result matches
+# staging exactly), it:
 #   1. backs up the database            (storage/backups/, newest 10 kept)
 #   2. runs the new commit's migrations (before the new code goes live; additive migrations only)
 #   3. fast-forwards the checkout       (the site now serves the new commit)
@@ -70,6 +71,32 @@ $(git status --short --untracked-files=no)"
         missing) hold "no \"checks\" result on GitHub for ${new:0:7}; is .github/workflows/checks.yml in the repo?" ;;
         *) hold "GitHub checks did not pass for ${new:0:7} ($state). Not deploying." ;;
     esac
+
+    # main (production) only deploys the merge of a pull request from staging, and only when the merged result is
+    # exactly what was on staging, so nothing reaches production without having been on the staging site first.
+    if [ "$branch" = "main" ]; then
+        local head
+        head="$("$php" -r '
+            $ctx = stream_context_create(["http" => ["header" => "User-Agent: site-deploy\r\nAccept: application/vnd.github+json\r\n", "timeout" => 15]]);
+            $json = @file_get_contents("https://api.github.com/repos/" . $argv[1] . "/commits/" . $argv[2] . "/pulls", false, $ctx);
+            $pulls = json_decode((string) $json, true);
+            if (!is_array($pulls)) { echo "unknown"; exit; }
+            foreach ($pulls as $pr) {
+                if (($pr["merged_at"] ?? null) && ($pr["merge_commit_sha"] ?? "") === $argv[2]
+                    && ($pr["base"]["ref"] ?? "") === "main" && ($pr["head"]["ref"] ?? "") === "staging"
+                    && ($pr["head"]["repo"]["full_name"] ?? "") === $argv[1]) { echo $pr["head"]["sha"]; exit; }
+            }
+            echo "none";
+        ' "$repo" "$new")"
+        case "$head" in
+            unknown) exit 0 ;;
+            none) hold "${new:0:7} on main is not the merge of a pull request from staging. Production only deploys merged staging PRs." ;;
+        esac
+        git cat-file -e "$head^{commit}" 2>/dev/null || git fetch -q origin "$head" 2>>"$log" || git fetch -q origin staging 2>>"$log"
+        git cat-file -e "$head^{commit}" 2>/dev/null || exit 0
+        [ "$(git rev-parse "$new^{tree}")" = "$(git rev-parse "$head^{tree}")" ] \
+            || hold "main at ${new:0:7} does not match staging at ${head:0:7}: main has changes that never went through staging. Merge main into staging, check the staging site, then merge a new pull request."
+    fi
 
     say "Deploying $branch ${old:0:7} -> ${new:0:7}"
 
