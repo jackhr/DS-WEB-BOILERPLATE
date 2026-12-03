@@ -78,7 +78,8 @@ final class App
         }
         $canonical = (string) Config::get('app.url', '');
         $host = strtolower((string) parse_url($canonical, PHP_URL_HOST));
-        if ($host === '' || $request->host() === $host) {
+        $port = parse_url($canonical, PHP_URL_PORT);
+        if ($host === '' || $request->host() === $host . ($port ? ':' . $port : '')) {
             return null;
         }
         return Response::redirect(rtrim($canonical, '/') . $request->uri(), 301);
