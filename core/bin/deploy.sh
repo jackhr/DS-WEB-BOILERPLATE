@@ -61,18 +61,19 @@ $(git status --short --untracked-files=no)"
     # Only deploy commits that passed GitHub's checks job.
     local repo state
     repo="$(git remote get-url origin | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##')"
-    state="$("$php" -r '
-        $ctx = stream_context_create(["http" => ["header" => "User-Agent: site-deploy\r\nAccept: application/vnd.github+json\r\n", "timeout" => 15]]);
-        $json = @file_get_contents("https://api.github.com/repos/" . $argv[1] . "/commits/" . $argv[2] . "/check-runs?check_name=checks", false, $ctx);
-        $runs = json_decode((string) $json, true)["check_runs"] ?? null;
+    # GitHub's public API, read with the curl command (PHP's allow_url_fopen is often off on cPanel servers).
+    gh() { curl -sS --fail -m 15 -A site-deploy -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/$1" 2>>"$log"; }
+    state="$(gh "commits/$new/check-runs?check_name=checks" | "$php" -r '
+        $runs = json_decode(stream_get_contents(STDIN), true)["check_runs"] ?? null;
         if (!is_array($runs)) { echo "unknown"; exit; }
         if ($runs === []) { echo "missing"; exit; }
         $run = $runs[0];
         echo $run["status"] !== "completed" ? "pending" : (string) $run["conclusion"];
-    ' "$repo" "$new")"
+    ')"
     case "$state" in
         success) ;;
-        pending|unknown) status pending "GitHub checks not finished (or GitHub unreachable)"; exit 0 ;;
+        pending) status pending "GitHub checks for ${new:0:7} are still running"; exit 0 ;;
+        unknown) status pending "could not read the GitHub checks for ${new:0:7}; will retry (see deploy.log)"; exit 0 ;;
         missing) hold "no \"checks\" result on GitHub for ${new:0:7}; is .github/workflows/ci.yml in the repo?" ;;
         *) hold "GitHub checks did not pass for ${new:0:7} ($state). Not deploying." ;;
     esac
@@ -81,10 +82,8 @@ $(git status --short --untracked-files=no)"
     # exactly what was on staging, so nothing reaches production without having been on the staging site first.
     if [ "$branch" = "main" ]; then
         local head
-        head="$("$php" -r '
-            $ctx = stream_context_create(["http" => ["header" => "User-Agent: site-deploy\r\nAccept: application/vnd.github+json\r\n", "timeout" => 15]]);
-            $json = @file_get_contents("https://api.github.com/repos/" . $argv[1] . "/commits/" . $argv[2] . "/pulls", false, $ctx);
-            $pulls = json_decode((string) $json, true);
+        head="$(gh "commits/$new/pulls" | "$php" -r '
+            $pulls = json_decode(stream_get_contents(STDIN), true);
             if (!is_array($pulls)) { echo "unknown"; exit; }
             foreach ($pulls as $pr) {
                 if (($pr["merged_at"] ?? null) && ($pr["merge_commit_sha"] ?? "") === $argv[2]

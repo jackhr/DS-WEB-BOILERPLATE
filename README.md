@@ -91,7 +91,7 @@ A direct push to `main` is never deployed. Log: `storage/logs/deploy.log`. Deplo
 5. In Terminal: `php core/bin/migrate.php`, then `php core/bin/create-admin.php <email> "<name>"`.
 6. Doorbell: generate a secret (`openssl rand -hex 32`), put it in the checkout's `.env` as `DEPLOY_SECRET=…` and
    in the GitHub repo as the Actions secret `DEPLOY_SECRET` (same value for staging and production).
-7. cPanel → Cron Jobs → every 15 minutes (safety net):
+7. Optional: cPanel → Cron Jobs → every 15 minutes, a safety net that retries a deploy if a ring was lost (without it, re-run the failed `deploy` job on GitHub):
    `/bin/bash /home/<cpanel user>/sites/example.com/staging/core/bin/deploy.sh`
 
 ## 6. Server-only data and backups
