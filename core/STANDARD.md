@@ -126,6 +126,12 @@ outside email or API service, an unusual server need. List each one in `site.jso
 
 - Third-party JS goes in `frontend/package.json` `dependencies`; `name` is the package name.
 - Third-party PHP is copied (with its licence) into `lib/<name>/`, outside `public/`; give its `path`.
+- An outside service the browser loads (analytics, a booking widget) needs its hosts in the Content-Security-Policy.
+  Add them in `config/config.php` under `'csp'`, per directive, e.g.
+  `'csp' => ['script-src' => ['https://www.googletagmanager.com'], 'frame-src' => ['https://book.example.com']]`.
+  Only `https://` hosts are accepted (never `'unsafe-inline'` and the like), and only for `script-src`, `style-src`,
+  `font-src`, `img-src`, `media-src`, `connect-src`, `frame-src` and `form-action`. Inline scripts stay blocked:
+  move them into a file in `public/assets/js/`. Static files keep the strict policy from `public/.htaccess`.
 - The layout check fails on any runtime package or `lib/` folder that is not listed.
 
 The list is the one place to see every outside dependency a site has.
