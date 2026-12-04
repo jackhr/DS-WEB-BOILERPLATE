@@ -45,5 +45,6 @@ return [
     ],
 
     // Site-specific settings go below, e.g. image widths for Core\Uploads::saveImage():
-    // 'photos' => ['widths' => [1500, 2000, 3000], 'max_bytes' => 25 * 1024 * 1024],
+    // 'photos' => ['widths' => [1500, 2000, 3000], 'max_bytes' => 25 * 1024 * 1024, 'format' => 'avif'],
+    // ('format': jpeg, webp or avif; falls back to webp/jpeg where the server's GD cannot write it.)
 ];
