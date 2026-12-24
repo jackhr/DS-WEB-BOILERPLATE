@@ -30,11 +30,21 @@ return [
         'password' => Env::get('DB_PASSWORD', ''),
     ],
 
+    // Outgoing email (Core\Mail). Outside production every message goes to MAIL_REDIRECT_TO, or only to the log.
+    'mail' => [
+        'driver' => Env::get('MAIL_DRIVER', 'log'),  // brevo, mail or log
+        'from' => Env::get('MAIL_FROM', ''),
+        'from_name' => Env::get('MAIL_FROM_NAME', ''),
+        'redirect_to' => Env::get('MAIL_REDIRECT_TO', ''),
+        'brevo_key' => Env::get('BREVO_API_KEY', ''),
+    ],
+
     'session' => [
         'name' => 'site_admin',                      // e.g. <repo>_admin
         'idle_seconds' => 8 * 3600,
     ],
 
     // Site-specific settings go below, e.g. image widths for Core\Uploads::saveImage():
-    // 'photos' => ['widths' => [1500, 2000, 3000], 'max_bytes' => 25 * 1024 * 1024],
+    // 'photos' => ['widths' => [1500, 2000, 3000], 'max_bytes' => 25 * 1024 * 1024, 'format' => 'avif'],
+    // ('format': jpeg, webp or avif; falls back to webp/jpeg where the server's GD cannot write it.)
 ];

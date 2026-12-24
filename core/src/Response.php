@@ -17,8 +17,52 @@ final class Response
             . "form-action 'self'; frame-ancestors 'self'",
     ];
 
+    /**
+     * Directives a site may add sources to, through config/config.php:
+     *   'csp' => ['script-src' => ['https://www.googletagmanager.com'], 'frame-src' => ['https://book.example.com']]
+     * Only https:// sources (a host, optionally with a leading *. and a path) are accepted: never keywords such as
+     * 'unsafe-inline', so a site can widen the policy only by naming outside services. Declare each one in
+     * site.json "exceptions" as well.
+     */
+    public const CSP_EXTENDABLE = ['script-src', 'style-src', 'font-src', 'img-src', 'media-src', 'connect-src', 'frame-src', 'form-action'];
+
     /** @var array<string, string> */
     private array $headers = [];
+
+    /** The security headers for this site: SECURITY_HEADERS, with the sources from config "csp" added. */
+    public static function securityHeaders(): array
+    {
+        $extra = Config::get('csp', []);
+        if (!is_array($extra) || $extra === []) {
+            return self::SECURITY_HEADERS;
+        }
+        $directives = [];
+        foreach (explode(';', self::SECURITY_HEADERS['Content-Security-Policy']) as $part) {
+            $words = preg_split('/\s+/', trim($part)) ?: [];
+            if ($words !== [] && $words[0] !== '') {
+                $directives[array_shift($words)] = $words;
+            }
+        }
+        foreach ($extra as $directive => $sources) {
+            if (!in_array($directive, self::CSP_EXTENDABLE, true) || !is_array($sources)) {
+                throw new \RuntimeException("config csp: \"$directive\" cannot be extended (allowed: " . implode(', ', self::CSP_EXTENDABLE) . ')');
+            }
+            foreach ($sources as $source) {
+                if (!is_string($source) || !preg_match('#^https://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(/[A-Za-z0-9._~/-]*)?$#', $source)) {
+                    throw new \RuntimeException('config csp: "' . (is_string($source) ? $source : gettype($source)) . "\" in $directive must be an https:// source");
+                }
+                $directives[$directive] ??= ["'self'"];
+                if (!in_array($source, $directives[$directive], true)) {
+                    $directives[$directive][] = $source;
+                }
+            }
+        }
+        $policy = [];
+        foreach ($directives as $name => $sources) {
+            $policy[] = trim($name . ' ' . implode(' ', $sources));
+        }
+        return ['Content-Security-Policy' => implode('; ', $policy)] + self::SECURITY_HEADERS;
+    }
 
     public function __construct(private string $body = '', private int $status = 200)
     {
@@ -78,7 +122,7 @@ final class Response
     {
         if (!headers_sent()) {
             http_response_code($this->status);
-            foreach (self::SECURITY_HEADERS + $this->headers as $name => $value) {
+            foreach (self::securityHeaders() + $this->headers as $name => $value) {
                 header($name . ': ' . $value);
             }
         }
