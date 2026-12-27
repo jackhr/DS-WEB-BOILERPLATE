@@ -31,6 +31,12 @@ final class Db
                 (int) Config::get('db.port', 3306)
             );
             $conn->set_charset('utf8mb4');
+            // MySQL's clock in PHP's time zone (config app.timezone, set in core/bootstrap.php), so NOW(),
+            // CURRENT_TIMESTAMP column defaults and TIMESTAMP columns agree with date(). Without it MySQL uses the
+            // server's zone (US Eastern on the cPanel server: an hour behind Antigua in winter, the same in summer).
+            // As an offset, because the server may not have MySQL's named time zones loaded. format('P') is always
+            // "+hh:mm", so nothing from outside reaches the SQL.
+            $conn->query("SET time_zone = '" . (new \DateTimeImmutable())->format('P') . "'");
             self::$conn = $conn;
         }
         return self::$conn;
