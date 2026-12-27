@@ -104,6 +104,10 @@ an element the PHP page renders:
 9. `.github/workflows/ci.yml` runs the `checks` job (`php -l` and the layout check) on every push. A commit that
    fails it is never deployed.
 
+**Time** is the site's own zone, config `app.timezone` (e.g. `America/Antigua`): core sets PHP to it and the
+database connection to the same offset, so `date()`, `NOW()` and `CURRENT_TIMESTAMP` defaults agree. Dates and times
+are stored and shown in that zone, never converted to the visitor's.
+
 **Email** goes through `Core\Mail::send()` only (never `mail()` or a mail library directly). Outside production it
 delivers every message to `MAIL_REDIRECT_TO`, or only writes it to `storage/logs/mail.log`, so staging and local
 copies can never email real customers. Sending through Brevo (`MAIL_DRIVER=brevo`) is an outside service: declare it
